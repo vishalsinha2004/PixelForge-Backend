@@ -27,6 +27,7 @@ INSTALLED_APPS = [
     # Local apps
     "apps.accounts",
     "apps.projects",
+    "apps.generation",
 ]
 
 MIDDLEWARE = [
@@ -98,3 +99,9 @@ CORS_ALLOWED_ORIGINS = os.getenv("CORS_ALLOWED_ORIGINS", "http://localhost:5173"
 
 STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+
+
+# Google Gemini AI Configuration (backend-only)
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
