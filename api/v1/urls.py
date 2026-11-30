@@ -2,7 +2,10 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from apps.accounts.views import CurrentUserView, HealthCheckView
-from apps.generation.views import GenerateFromDescriptionView
+from apps.generation.views import (
+    GenerateFromDescriptionView,
+    GenerateFromScreenshotView,
+)
 from apps.projects.views import ProjectViewSet
 
 router = DefaultRouter()
@@ -15,6 +18,11 @@ urlpatterns = [
         "generation/description/",
         GenerateFromDescriptionView.as_view(),
         name="generate-description",
+    ),
+    path(
+        "generation/screenshot/",
+        GenerateFromScreenshotView.as_view(),
+        name="generate-screenshot",
     ),
     path("", include(router.urls)),
 ]

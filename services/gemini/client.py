@@ -45,6 +45,19 @@ STRICT RULES:
 5. Return ONLY valid JSON matching the requested schema.
 """
 
+SCREENSHOT_SYSTEM_INSTRUCTION = (
+    SYSTEM_INSTRUCTION
+    + """
+SCREENSHOT REPLICATION RULES:
+6. Carefully analyze the uploaded screenshot's layout hierarchy, sections, navigation,
+   color palette, typography scale, spacing, buttons, cards, and footer.
+7. Recreate the website as genuine, semantic HTML5, CSS3, and Vanilla JS source code.
+8. NEVER embed the original screenshot as a static image or background to fake the UI.
+9. Use clean CSS gradients, inline SVGs, or structured placeholder blocks where photographic
+   media appears in the reference screenshot.
+"""
+)
+
 
 class GeminiService:
     def __init__(self, api_key: str | None = None, model: str | None = None):
@@ -59,45 +72,24 @@ class GeminiService:
             )
         return genai.Client(api_key=self.api_key)
 
-    def generate_website_from_description(
+    def _generate_structured_site(
         self,
         *,
-        description: str,
-        category: str = "",
-        style: str = "",
-        primary_color: str = "",
-        secondary_color: str = "",
-        responsive: bool = True,
-        additional_requirements: str = "",
+        contents,
+        system_instruction: str,
+        temperature: float = 0.4,
     ) -> GeneratedWebsiteSchema:
-        prompt_lines = [
-            f"Build a complete website based on this description:\n{description.strip()}",
-        ]
-        if category:
-            prompt_lines.append(f"- Category: {category}")
-        if style:
-            prompt_lines.append(f"- Visual style: {style}")
-        if primary_color:
-            prompt_lines.append(f"- Primary color: {primary_color}")
-        if secondary_color:
-            prompt_lines.append(f"- Secondary color: {secondary_color}")
-        responsive_label = "Yes (desktop, tablet, mobile)" if responsive else "No"
-        prompt_lines.append(f"- Responsive layout required: {responsive_label}")
-        if additional_requirements:
-            prompt_lines.append(f"- Additional requirements: {additional_requirements.strip()}")
-
-        prompt = "\n".join(prompt_lines)
         client = self._get_client()
 
         try:
             response = client.models.generate_content(
                 model=self.model,
-                contents=prompt,
+                contents=contents,
                 config=types.GenerateContentConfig(
-                    system_instruction=SYSTEM_INSTRUCTION,
+                    system_instruction=system_instruction,
                     response_mime_type="application/json",
                     response_schema=GeneratedWebsiteSchema,
-                    temperature=0.4,
+                    temperature=temperature,
                 ),
             )
         except errors.APIError as exc:
@@ -139,3 +131,59 @@ class GeminiService:
                 "Gemini returned malformed website output.",
                 status_code=502,
             ) from exc
+
+    def generate_website_from_description(
+        self,
+        *,
+        description: str,
+        category: str = "",
+        style: str = "",
+        primary_color: str = "",
+        secondary_color: str = "",
+        responsive: bool = True,
+        additional_requirements: str = "",
+    ) -> GeneratedWebsiteSchema:
+        prompt_lines = [
+            f"Build a complete website based on this description:\n{description.strip()}",
+        ]
+        if category:
+            prompt_lines.append(f"- Category: {category}")
+        if style:
+            prompt_lines.append(f"- Visual style: {style}")
+        if primary_color:
+            prompt_lines.append(f"- Primary color: {primary_color}")
+        if secondary_color:
+            prompt_lines.append(f"- Secondary color: {secondary_color}")
+        responsive_label = "Yes (desktop, tablet, mobile)" if responsive else "No"
+        prompt_lines.append(f"- Responsive layout required: {responsive_label}")
+        if additional_requirements:
+            prompt_lines.append(f"- Additional requirements: {additional_requirements.strip()}")
+
+        return self._generate_structured_site(
+            contents="\n".join(prompt_lines),
+            system_instruction=SYSTEM_INSTRUCTION,
+            temperature=0.4,
+        )
+
+    def generate_website_from_screenshot(
+        self,
+        *,
+        image_bytes: bytes,
+        mime_type: str,
+        additional_instructions: str = "",
+    ) -> GeneratedWebsiteSchema:
+        prompt = (
+            "Analyze this website screenshot and generate a faithful, responsive "
+            "HTML5, CSS3, and Vanilla JavaScript implementation matching its layout, "
+            "sections, visual hierarchy, color palette, typography, and interactive controls."
+        )
+        if additional_instructions.strip():
+            prompt += f"\n\nAdditional user instructions:\n{additional_instructions.strip()}"
+
+        image_part = types.Part.from_bytes(data=image_bytes, mime_type=mime_type)
+
+        return self._generate_structured_site(
+            contents=[prompt, image_part],
+            system_instruction=SCREENSHOT_SYSTEM_INSTRUCTION,
+            temperature=0.3,
+        )

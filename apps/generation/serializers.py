@@ -24,3 +24,13 @@ class DescriptionGenerationSerializer(serializers.Serializer):
                 "Please provide a website description of at least 10 characters."
             )
         return cleaned
+
+
+class ScreenshotGenerationSerializer(serializers.Serializer):
+    screenshot = serializers.FileField()
+    project_name = serializers.CharField(
+        max_length=255, required=False, allow_blank=True, default=""
+    )
+    additional_instructions = serializers.CharField(
+        max_length=2000, required=False, allow_blank=True, default=""
+    )
