@@ -2,6 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from apps.accounts.views import CurrentUserView, HealthCheckView
+from apps.editing.views import AIEditProjectView
 from apps.generation.views import (
     GenerateFromDescriptionView,
     GenerateFromScreenshotView,
@@ -23,6 +24,11 @@ urlpatterns = [
         "generation/screenshot/",
         GenerateFromScreenshotView.as_view(),
         name="generate-screenshot",
+    ),
+    path(
+        "projects/<uuid:project_id>/edit/",
+        AIEditProjectView.as_view(),
+        name="project-ai-edit",
     ),
     path("", include(router.urls)),
 ]

@@ -28,6 +28,7 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.projects",
     "apps.generation",
+    "apps.editing",
 ]
 
 MIDDLEWARE = [

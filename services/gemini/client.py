@@ -28,6 +28,27 @@ class GeneratedWebsiteSchema(BaseModel):
     )
 
 
+class TargetedEditSchema(BaseModel):
+    change_summary: str = Field(
+        description="Clear, concise explanation of the specific edits applied"
+    )
+    modified_files: list[str] = Field(
+        description="List of modified filenames chosen from index.html, styles.css, script.js"
+    )
+    html_content: str | None = Field(
+        default=None,
+        description="Updated index.html content, or null if index.html was not modified",
+    )
+    css_content: str | None = Field(
+        default=None,
+        description="Updated styles.css content, or null if styles.css was not modified",
+    )
+    js_content: str | None = Field(
+        default=None,
+        description="Updated script.js content, or null if script.js was not modified",
+    )
+
+
 SYSTEM_INSTRUCTION = """You are PixelForge AI, a senior frontend architect.
 Generate complete, production-quality, responsive websites using ONLY:
 - Semantic HTML5
@@ -58,6 +79,21 @@ SCREENSHOT REPLICATION RULES:
 """
 )
 
+EDIT_SYSTEM_INSTRUCTION = """You are PixelForge AI, a senior frontend maintenance engineer.
+Modify an existing HTML5, CSS3, and Vanilla JavaScript website with surgical precision.
+
+STRICT RULES:
+1. Inspect the provided index.html, styles.css, and script.js carefully before editing.
+2. Make ONLY the targeted changes needed to fulfill the user's instruction. Do NOT redesign
+   or rewrite unrelated sections of the website.
+3. For any file that does NOT need changes, set its field to null and omit it from
+   `modified_files`.
+4. For any file you DO modify, return the complete updated content for that file so it can
+   be cleanly diffed and saved without truncating existing code.
+5. NEVER introduce React, Next.js, Vue, Angular, Svelte, jQuery, Tailwind CDN, or Bootstrap.
+6. Return ONLY valid JSON matching the requested schema.
+"""
+
 
 class GeminiService:
     def __init__(self, api_key: str | None = None, model: str | None = None):
@@ -72,13 +108,14 @@ class GeminiService:
             )
         return genai.Client(api_key=self.api_key)
 
-    def _generate_structured_site(
+    def _generate_structured(
         self,
         *,
         contents,
         system_instruction: str,
+        schema_cls: type[BaseModel],
         temperature: float = 0.4,
-    ) -> GeneratedWebsiteSchema:
+    ):
         client = self._get_client()
 
         try:
@@ -88,7 +125,7 @@ class GeminiService:
                 config=types.GenerateContentConfig(
                     system_instruction=system_instruction,
                     response_mime_type="application/json",
-                    response_schema=GeneratedWebsiteSchema,
+                    response_schema=schema_cls,
                     temperature=temperature,
                 ),
             )
@@ -125,10 +162,10 @@ class GeminiService:
 
         try:
             payload = json.loads(raw_text)
-            return GeneratedWebsiteSchema.model_validate(payload)
+            return schema_cls.model_validate(payload)
         except (json.JSONDecodeError, ValidationError) as exc:
             raise GeminiServiceError(
-                "Gemini returned malformed website output.",
+                "Gemini returned malformed structured output.",
                 status_code=502,
             ) from exc
 
@@ -159,9 +196,10 @@ class GeminiService:
         if additional_requirements:
             prompt_lines.append(f"- Additional requirements: {additional_requirements.strip()}")
 
-        return self._generate_structured_site(
+        return self._generate_structured(
             contents="\n".join(prompt_lines),
             system_instruction=SYSTEM_INSTRUCTION,
+            schema_cls=GeneratedWebsiteSchema,
             temperature=0.4,
         )
 
@@ -182,8 +220,30 @@ class GeminiService:
 
         image_part = types.Part.from_bytes(data=image_bytes, mime_type=mime_type)
 
-        return self._generate_structured_site(
+        return self._generate_structured(
             contents=[prompt, image_part],
             system_instruction=SCREENSHOT_SYSTEM_INSTRUCTION,
+            schema_cls=GeneratedWebsiteSchema,
             temperature=0.3,
+        )
+
+    def edit_website(
+        self,
+        *,
+        instruction: str,
+        html_content: str,
+        css_content: str,
+        js_content: str,
+    ) -> TargetedEditSchema:
+        prompt = (
+            f"USER EDIT INSTRUCTION:\n{instruction.strip()}\n\n"
+            f"--- CURRENT index.html ---\n{html_content}\n\n"
+            f"--- CURRENT styles.css ---\n{css_content}\n\n"
+            f"--- CURRENT script.js ---\n{js_content}\n"
+        )
+        return self._generate_structured(
+            contents=prompt,
+            system_instruction=EDIT_SYSTEM_INSTRUCTION,
+            schema_cls=TargetedEditSchema,
+            temperature=0.2,
         )
