@@ -62,3 +62,11 @@ class SaveVersionSerializer(serializers.Serializer):
     prompt_used = serializers.CharField(
         allow_blank=True, required=False, default="Manual save"
     )
+
+
+class ImportProjectSerializer(serializers.Serializer):
+    archive = serializers.FileField()
+    name = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+    description = serializers.CharField(
+        max_length=1000, required=False, allow_blank=True, default=""
+    )
