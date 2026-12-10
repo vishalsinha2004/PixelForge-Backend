@@ -9,9 +9,16 @@ load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+
+def _split_csv_env(name: str, default: str = "") -> list[str]:
+    raw = os.getenv(name)
+    value = raw if (raw is not None and raw.strip()) else default
+    return [item.strip().rstrip("/") for item in value.split(",") if item.strip()]
+
+
 SECRET_KEY = os.getenv("SECRET_KEY", "unsafe-fallback-key")
 DEBUG = os.getenv("DEBUG", "True") == "True"
-ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+ALLOWED_HOSTS = _split_csv_env("ALLOWED_HOSTS", "localhost,127.0.0.1")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -63,9 +70,6 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-# Database configuration (We will use Supabase PostgreSQL)
-
-
 # Use fast in-memory SQLite during automated tests; Supabase PostgreSQL otherwise
 if "pytest" in sys.modules or "test" in sys.argv:
     DATABASES = {
@@ -81,6 +85,7 @@ else:
             conn_max_age=600,
         )
     }
+
 # REST Framework Configuration
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
@@ -121,10 +126,9 @@ if not DEBUG:
 # Supabase JWT Secret (found in Supabase Dashboard -> Project Settings -> API)
 SUPABASE_JWT_SECRET = os.getenv("SUPABASE_JWT_SECRET", os.getenv("SUPABASE_ANON_KEY"))
 
-# CORS Configuration
-CORS_ALLOWED_ORIGINS = os.getenv("CORS_ALLOWED_ORIGINS", "http://localhost:5173").split(
-    ","
-)
+# CORS & CSRF Configuration
+CORS_ALLOWED_ORIGINS = _split_csv_env("CORS_ALLOWED_ORIGINS", "http://localhost:5173")
+CSRF_TRUSTED_ORIGINS = _split_csv_env("CSRF_TRUSTED_ORIGINS", "http://localhost:5173")
 
 STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -138,7 +142,6 @@ STORAGES = {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
     },
 }
-
 
 # Google Gemini AI Configuration (backend-only)
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
