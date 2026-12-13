@@ -39,6 +39,7 @@ class SupabaseJWTAuthentication(authentication.BaseAuthentication):
                 settings.SUPABASE_JWT_SECRET,
                 algorithms=["HS256"],
                 audience="authenticated",
+                leeway=60,
             )
 
         signing_key = _get_jwks_client().get_signing_key_from_jwt(token)
@@ -47,6 +48,7 @@ class SupabaseJWTAuthentication(authentication.BaseAuthentication):
             signing_key.key,
             algorithms=[alg],
             audience="authenticated",
+            leeway=60,
         )
 
     def authenticate(self, request):
